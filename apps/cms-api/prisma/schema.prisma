@@ -1,0 +1,280 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum ArticleWorkflowStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum MediaStorage {
+  LOCAL
+  S3
+  CLOUDINARY
+}
+
+enum TelemetryEventType {
+  IMPRESSION
+  CLICK
+}
+
+model User {
+  id                  BigInt               @id @default(autoincrement())
+  email               String               @unique @db.VarChar(255)
+  fullName            String               @map("full_name") @db.VarChar(255)
+  passwordHash        String               @map("password_hash") @db.VarChar(255)
+  status              UserStatus           @default(ACTIVE)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles               UserRole[]
+  articles            Article[]            @relation("AuthorArticles")
+  uploadedMedia       MediaAsset[]         @relation("UploadedMedia")
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id          BigInt           @id @default(autoincrement())
+  code        String           @unique @db.VarChar(50)
+  name        String           @db.VarChar(120)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          BigInt           @id @default(autoincrement())
+  resource    String           @db.VarChar(80)
+  action      String           @db.VarChar(80)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles       RolePermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    BigInt   @map("user_id")
+  roleId    BigInt   @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       BigInt     @map("role_id")
+  permissionId BigInt     @map("permission_id")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model PasswordResetToken {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  tokenHash String    @map("token_hash") @unique @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Article {
+  id             BigInt                @id @default(autoincrement())
+  authorId       BigInt                @map("author_id")
+  slug           String                @unique @db.VarChar(255)
+  title          String                @db.VarChar(300)
+  excerpt        String?               @db.Text
+  body           String                @db.Text
+  workflowStatus ArticleWorkflowStatus @default(DRAFT) @map("workflow_status")
+  publishedAt    DateTime?             @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author         User                  @relation("AuthorArticles", fields: [authorId], references: [id], onDelete: Restrict)
+  articleCategories ArticleCategory[]
+  articleTags     ArticleTag[]
+  articleMedia    ArticleMedia[]
+  highlightScores HighlightScore[]
+  telemetryEvents TelemetryEvent[]
+
+  @@index([workflowStatus, publishedAt])
+  @@map("articles")
+}
+
+model Category {
+  id                BigInt            @id @default(autoincrement())
+  name              String            @db.VarChar(180)
+  slug              String            @unique @db.VarChar(200)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  articleCategories ArticleCategory[]
+
+  @@index([name])
+  @@map("categories")
+}
+
+model Tag {
+  id          BigInt       @id @default(autoincrement())
+  name        String       @db.VarChar(120)
+  slug        String       @unique @db.VarChar(150)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  articleTags ArticleTag[]
+
+  @@index([name])
+  @@map("tags")
+}
+
+model ArticleCategory {
+  articleId  BigInt   @map("article_id")
+  categoryId BigInt   @map("category_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  article    Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, categoryId])
+  @@index([categoryId, articleId])
+  @@map("article_categories")
+}
+
+model ArticleTag {
+  articleId BigInt   @map("article_id")
+  tagId     BigInt   @map("tag_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, tagId])
+  @@index([tagId, articleId])
+  @@map("article_tags")
+}
+
+model MediaAsset {
+  id          BigInt       @id @default(autoincrement())
+  uploadedBy  BigInt       @map("uploaded_by")
+  fileUrl     String       @map("file_url") @db.VarChar(500)
+  storageKey  String       @map("storage_key") @unique @db.VarChar(255)
+  storage     MediaStorage @default(LOCAL)
+  mediaType   MediaType    @map("media_type")
+  mimeType    String       @map("mime_type") @db.VarChar(120)
+  sizeBytes   Int          @map("size_bytes")
+  folder      String?      @db.VarChar(80)
+  altText     String?      @map("alt_text") @db.VarChar(160)
+  caption     String?      @db.VarChar(300)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  uploader    User         @relation("UploadedMedia", fields: [uploadedBy], references: [id], onDelete: Restrict)
+  articleMedia ArticleMedia[]
+
+  @@index([uploadedBy, createdAt])
+  @@index([mediaType, createdAt])
+  @@map("media_assets")
+}
+
+model ArticleMedia {
+  articleId    BigInt    @map("article_id")
+  mediaAssetId BigInt    @map("media_asset_id")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  article      Article   @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  mediaAsset   MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@id([articleId, mediaAssetId])
+  @@index([mediaAssetId, articleId])
+  @@map("article_media")
+}
+
+model AuditLog {
+  id          BigInt    @id @default(autoincrement())
+  actorUserId BigInt?   @map("actor_user_id")
+  resource    String    @db.VarChar(80)
+  action      String    @db.VarChar(80)
+  resourceId  String?   @map("resource_id") @db.VarChar(120)
+  metadata    Json?     @db.JsonB
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  actorUser   User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([resource, action, createdAt])
+  @@map("audit_logs")
+}
+
+model HighlightScore {
+  id              BigInt            @id @default(autoincrement())
+  articleId       BigInt            @map("article_id")
+  ruleScore       Decimal           @map("rule_score") @db.Decimal(5, 2)
+  aiScore         Decimal           @map("ai_score") @db.Decimal(5, 2)
+  finalScore      Decimal           @map("final_score") @db.Decimal(5, 2)
+  passedThreshold Boolean           @map("passed_threshold")
+  isManualOverride Boolean          @default(false) @map("is_manual_override")
+  scoredAt        DateTime          @default(now()) @map("scored_at") @db.Timestamptz(6)
+  article         Article           @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  summaries       HighlightSummary[]
+
+  @@index([passedThreshold, finalScore(sort: Desc)])
+  @@index([articleId, scoredAt(sort: Desc)])
+  @@map("highlight_scores")
+}
+
+model HighlightSummary {
+  id               BigInt         @id @default(autoincrement())
+  highlightScoreId BigInt         @map("highlight_score_id")
+  summaryText      String         @map("summary_text") @db.Text
+  modelName        String         @map("model_name") @db.VarChar(120)
+  versionNo        Int            @default(1) @map("version_no")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  highlightScore   HighlightScore @relation(fields: [highlightScoreId], references: [id], onDelete: Cascade)
+
+  @@index([highlightScoreId, versionNo(sort: Desc)])
+  @@map("highlight_summaries")
+}
+
+model TelemetryEvent {
+  id         BigInt             @id @default(autoincrement())
+  articleId  BigInt             @map("article_id")
+  eventType  TelemetryEventType @map("event_type")
+  surface    String             @db.VarChar(50)
+  slot       String?            @db.VarChar(30)
+  sessionId  String             @map("session_id") @db.VarChar(120)
+  locale     String             @default("vi-VN") @db.VarChar(12)
+  ipHash     String?            @map("ip_hash") @db.VarChar(64)
+  occurredAt DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  article    Article            @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([eventType, occurredAt(sort: Desc)])
+  @@index([articleId, surface, occurredAt(sort: Desc)])
+  @@map("telemetry_events")
+}

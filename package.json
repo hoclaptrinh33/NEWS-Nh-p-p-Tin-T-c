@@ -1,0 +1,49 @@
+{
+  "name": "news",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "npm --workspace @news/cms-api run generate",
+    "dev": "npm run dev:api",
+    "dev:api": "npm --workspace @news/cms-api run start:dev",
+    "dev:workers": "npm --workspace @news/workers run start:dev",
+    "dev:web": "npm --workspace @news/web run dev",
+    "lint": "npm run typecheck",
+    "typecheck": "npm run typecheck:api && npm run typecheck:web && npm run typecheck:workers",
+    "typecheck:api": "npm --workspace @news/cms-api exec -- tsc -p tsconfig.build.json --noEmit",
+    "typecheck:web": "npm --workspace @news/web exec -- tsc -p tsconfig.json --noEmit",
+    "typecheck:workers": "npm --workspace @news/workers exec -- tsc -p tsconfig.build.json --noEmit",
+    "build": "npm run build:api && npm run build:workers && npm run build:web",
+    "build:api": "npm --workspace @news/cms-api run build",
+    "build:workers": "npm --workspace @news/workers run build",
+    "build:web": "npm --workspace @news/web run build",
+    "start:web": "npm --workspace @news/web run start",
+    "db:migrate": "npm --workspace @news/cms-api run db:migrate",
+    "db:seed": "npm --workspace @news/cms-api run db:seed",
+    "db:reset": "npm --workspace @news/cms-api run db:reset",
+    "db:test:reset": "npm run db:reset",
+    "test:unit": "npm run test:unit:api && npm run test:unit:web",
+    "test:unit:api": "npm --workspace @news/cms-api run test:unit",
+    "test:unit:web": "npm --workspace @news/web exec -- tsc -p tsconfig.json --noEmit",
+    "test:integration": "npm --workspace @news/cms-api run test:integration",
+    "test:coverage:critical": "npm --workspace @news/cms-api run test:coverage:critical",
+    "test:e2e": "npm run test:e2e:web && npm run test:e2e:cms",
+    "test:e2e:web": "npm --workspace @news/web run test:e2e:public --",
+    "test:e2e:cms": "npm --workspace @news/web run test:e2e:cms --",
+    "test:e2e:ui": "npm --workspace @news/web run test:e2e:ui --",
+    "ops:backup:postgres": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\infra\\docker\\backup_postgres.ps1",
+    "ops:rollback:rehearsal": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\infra\\docker\\rollback_rehearsal.ps1",
+    "ops:monitoring:up": "docker compose --profile monitoring up -d postgres-exporter redis-exporter prometheus alertmanager grafana uptime-kuma",
+    "ops:monitoring:down": "docker compose --profile monitoring stop prometheus alertmanager grafana postgres-exporter redis-exporter uptime-kuma",
+    "quality:phase5": "npm run lint && npm run build",
+    "security:audit": "npm audit --audit-level=high --workspaces --include-workspace-root",
+    "ci:phase5": "npm run quality:phase5 && npm run test:unit && npm run test:integration && npm run test:coverage:critical && npm run security:audit && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

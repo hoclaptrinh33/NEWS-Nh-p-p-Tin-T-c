@@ -1,0 +1,45 @@
+# Node
+node_modules/
+.npm/
+
+# Build outputs
+dist/
+coverage/
+.next/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+phase5_logs/
+phase5_quality_report.json
+phase5_rollback_rehearsal_report.json
+backups/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Prisma
+apps/cms-api/prisma/dev.db
+
+# Logs and temp files
+*.log
+*.pid
+*.txt
+phase1_cookies.txt
+phase1_no_csrf_response.json
+audit-high.json
+cms_editor_new_req*.html
+repro_cms_editor_new_playwright*.js
+.tmp-npm-view/
+
+# AI Tooling
+.agents/
+.continue/

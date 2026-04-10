@@ -1,0 +1,42 @@
+groups:
+  - name: news-phase5-alerts
+    rules:
+      - alert: PostgresMetricsUnavailable
+        expr: up{job="postgres_exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL exporter không phản hồi"
+          description: "Prometheus không scrape được postgres-exporter trong hơn 2 phút."
+
+      - alert: RedisMetricsUnavailable
+        expr: up{job="redis_exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis exporter không phản hồi"
+          description: "Prometheus không scrape được redis-exporter trong hơn 2 phút."
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL không sẵn sàng"
+          description: "pg_up = 0, cần kiểm tra container postgres hoặc kết nối DB."
+
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis không sẵn sàng"
+          description: "redis_up = 0, cần kiểm tra container redis hoặc kết nối mạng nội bộ."
