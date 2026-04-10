@@ -43,3 +43,7 @@ repro_cms_editor_new_playwright*.js
 # AI Tooling
 .agents/
 .continue/
+
+# Project specific ignores
+baocao/
+.github/
