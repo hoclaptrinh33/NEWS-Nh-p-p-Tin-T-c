@@ -46,4 +46,4 @@ repro_cms_editor_new_playwright*.js
 
 # Project specific ignores
 baocao/
-.github/
+
